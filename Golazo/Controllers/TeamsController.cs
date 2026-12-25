@@ -1,10 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Data.Entity;
 using System.Linq;
 using System.Net;
-using System.Web;
 using System.Web.Mvc;
 using Golazo.Models;
 
@@ -13,107 +8,101 @@ namespace Golazo.Controllers
     [Authorize]
     public class TeamsController : Controller
     {
-        private ApplicationDbContext db = new ApplicationDbContext();
+        private readonly ApplicationDbContext db = new ApplicationDbContext();
 
-        // GET: Teams
         public ActionResult Index()
         {
             return View(db.Teams.ToList());
         }
 
-        // GET: Teams/Details/5
         public ActionResult Details(int? id)
         {
-            if (id == null)
-            {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
-            }
-            Team team = db.Teams.Find(id);
-            if (team == null)
-            {
-                return HttpNotFound();
-            }
-            return View(team);
+            return TeamPage(id);
         }
 
-        // GET: Teams/Create
         public ActionResult Create()
         {
             return View();
         }
 
-        // POST: Teams/Create
-        // To protect from overposting attacks, enable the specific properties you want to bind to, for 
-        // more details see https://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create([Bind(Include = "ID,Name,Description,TeamId,TeamName")] Team team)
+        public ActionResult Create([Bind(Include = "Name,Description")] Team team)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                db.Teams.Add(team);
-                db.SaveChanges();
-                return RedirectToAction("Index");
+                return View(team);
             }
-
-            return View(team);
+            db.Teams.Add(team);
+            db.SaveChanges();
+            return RedirectToAction("Index");
         }
 
-        // GET: Teams/Edit/5
         public ActionResult Edit(int? id)
         {
-            if (id == null)
-            {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
-            }
-            Team team = db.Teams.Find(id);
-            if (team == null)
-            {
-                return HttpNotFound();
-            }
-            return View(team);
+            return TeamPage(id);
         }
 
-        // POST: Teams/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to, for 
-        // more details see https://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit([Bind(Include = "ID,Name,Description")] Team team)
+        public ActionResult Edit([Bind(Include = "ID,Name,Description")] Team changes)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                db.Entry(team).State = EntityState.Modified;
-                db.SaveChanges();
-                return RedirectToAction("Index");
+                return View(changes);
             }
-            return View(team);
-        }
-
-        // GET: Teams/Delete/5
-        public ActionResult Delete(int? id)
-        {
-            if (id == null)
-            {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
-            }
-            Team team = db.Teams.Find(id);
+            var team = db.Teams.Find(changes.ID);
             if (team == null)
             {
                 return HttpNotFound();
             }
-            return View(team);
+
+            team.Name = changes.Name;
+            team.Description = changes.Description;
+
+            // Members and bookings keep a copy of the team name.
+            foreach (var member in db.TeamMembers.Where(x => x.TeamId == team.ID))
+            {
+                member.TeamName = team.Name;
+            }
+            foreach (var booking in db.Schedulers.Where(x => x.TeamId == team.ID))
+            {
+                booking.TeamName = team.Name;
+            }
+            db.SaveChanges();
+            return RedirectToAction("Index");
         }
 
-        // POST: Teams/Delete/5
+        public ActionResult Delete(int? id)
+        {
+            return TeamPage(id);
+        }
+
         [HttpPost, ActionName("Delete")]
         [ValidateAntiForgeryToken]
         public ActionResult DeleteConfirmed(int id)
         {
-            Team team = db.Teams.Find(id);
+            var team = db.Teams.Find(id);
+            if (team == null)
+            {
+                return HttpNotFound();
+            }
+
+            // The bookings stay in the calendar, with the name of the team.
+            db.TeamMembers.RemoveRange(db.TeamMembers.Where(x => x.TeamId == team.ID));
             db.Teams.Remove(team);
             db.SaveChanges();
             return RedirectToAction("Index");
+        }
+
+        private ActionResult TeamPage(int? id)
+        {
+            if (id == null)
+            {
+                return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
+            }
+            var team = db.Teams.Find(id);
+            return team == null ? (ActionResult)HttpNotFound() : View(team);
         }
 
         protected override void Dispose(bool disposing)

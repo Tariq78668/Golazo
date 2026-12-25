@@ -1,0 +1,18 @@
+﻿@model Golazo.Models.TeamMemberViewModel
+
+@Html.ValidationSummary(true, "", new { @class = "text-danger" })
+
+<div class="form-group">
+    @Html.LabelFor(model => model.TeamName, htmlAttributes: new { @class = "col-md-3" })
+    <div class="col-md-6">
+        <p class="form-control-static">@Model.TeamName</p>
+    </div>
+</div>
+
+<div class="form-group">
+    @Html.LabelFor(model => model.MemberId, htmlAttributes: new { @class = "col-md-3" })
+    <div class="col-md-6">
+        @Html.DropDownListFor(model => model.MemberId, new SelectList(ViewBag.Users, "Id", "UserName", Model.MemberId), "Select Member", new { @class = "form-control" })
+        @Html.ValidationMessageFor(model => model.MemberId, "", new { @class = "text-danger" })
+    </div>
+</div>

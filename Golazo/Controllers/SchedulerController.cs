@@ -1,199 +1,184 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Data.Entity;
+using System;
+using System.Diagnostics;
 using System.Linq;
 using System.Net;
-using System.Net.Mail;
-using System.Text;
-using System.Web;
 using System.Web.Mvc;
 using Golazo.Models;
+using Golazo.Services;
 
 namespace Golazo.Controllers
 {
-   // [Authorize]
+    [Authorize]
     public class SchedulerController : Controller
     {
         private readonly ApplicationDbContext db = new ApplicationDbContext();
+        private readonly BookingMailer mailer = new BookingMailer();
 
-        // GET: Scheduler
+        // The bookings are shown in the calendar on the home page.
         public ActionResult Index()
         {
-            return RedirectToAction("Index","Home");
+            return RedirectToAction("Index", "Home");
         }
 
-        // GET: Scheduler/Details/5
         public ActionResult Details(int? id)
         {
-            if (id == null)
-            {
-                return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
-            }
-            Scheduler scheduler = db.Schedulers.Find(id);
-            if (scheduler == null)
-            {
-                return HttpNotFound();
-            }
-            return View(scheduler);
+            return BookingPage(id);
         }
 
-        // GET: Scheduler/Create
         public ActionResult Create()
         {
-
-            ViewBag.Teams = db.Teams.ToList();
+            FillTeams();
             return View();
         }
 
-        // POST: Scheduler/Create
-        // To protect from overposting attacks, enable the specific properties you want to bind to, for 
-        // more details see https://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create([Bind(Include = "Id,GroundName,StartTime,EndTime,BookingDate,TeamId,PaidBy")] SchedulerViewModel schedulervm)
+        public ActionResult Create([Bind(Include = "GroundName,BookingDate,StartTime,EndTime,TeamId,PaidBy")] SchedulerViewModel model)
         {
-            if (schedulervm.StartTime.TimeOfDay < schedulervm.EndTime.TimeOfDay)
+            var team = db.Teams.Find(model.TeamId);
+            if (team == null && model.TeamId != null)
             {
-                if (ModelState.IsValid)
-                {
-                    var teamname = db.Teams.Where(x => x.ID == schedulervm.TeamId).FirstOrDefault().Name;
-                    var scheduler = new Scheduler {
-                        GroundName = schedulervm.GroundName,
-                        StartTime = new DateTime(schedulervm.BookingDate.Year,
-                                                    schedulervm.BookingDate.Month,
-                                                    schedulervm.BookingDate.Day,
-                                                    schedulervm.StartTime.Hour,
-                                                    schedulervm.StartTime.Minute,
-                                                    schedulervm.StartTime.Second),
-                        EndTime = new DateTime(schedulervm.BookingDate.Year,
-                                                    schedulervm.BookingDate.Month,
-                                                    schedulervm.BookingDate.Day,
-                                                    schedulervm.EndTime.Hour,
-                                                    schedulervm.EndTime.Minute,
-                                                    schedulervm.EndTime.Second),
-                        TeamId = schedulervm.TeamId,
-
-                        TeamName = teamname,
-                        SelfPaid = !schedulervm.PaidBy.Equals("Team"),
-                        PaidByTeam= schedulervm.PaidBy.Equals("Team")
-
-                    };
-                    db.Schedulers.Add(scheduler);
-                    db.SaveChanges();
-                    if (schedulervm.PaidBy.Equals("Team"))
-                    {
-                        var amount = 30.0;
-                        SendEmailToTeam(schedulervm.TeamId, amount);
-
-                    }
-                   
-
-                    return RedirectToAction("Index");
-                }
+                ModelState.AddModelError("TeamId", "This team does not exist any more.");
             }
-            else
-            {
-                ViewBag.Teams = db.Teams.ToList();
-                ModelState.AddModelError("EndTime", "End time should be greater thenstart time.");
+            CheckGroundIsFree(model);
 
+            if (!ModelState.IsValid)
+            {
+                FillTeams();
+                return View(model);
             }
-            return View(schedulervm); 
-        }
 
-        private void SendEmailToTeam(int teamId ,double amount)
-        {
-            var team_members = db.TeamMembers.Where(x => x.TeamId == teamId).ToList();
-            if (team_members == null || team_members.Count == 0)
-                return;
-            var senderEmail = "golazofield@gmail.com";
-            var senderPassword = "54jmP8.4HvZD_EF";
-            SmtpClient client = new SmtpClient
+            var paidByTeam = model.PaidBy == SchedulerViewModel.PaidByTeam;
+            var booking = new Scheduler
             {
-                Credentials = new System.Net.NetworkCredential(senderEmail, senderPassword),
-                Port = 587,
-                Host = "smtp.gmail.com",
-                EnableSsl = true
+                GroundName = model.GroundName,
+                StartTime = model.StartsAt,
+                EndTime = model.EndsAt,
+                TeamId = team.ID,
+                TeamName = team.Name,
+                PaidByTeam = paidByTeam,
+                SelfPaid = !paidByTeam
             };
+            db.Schedulers.Add(booking);
+            db.SaveChanges();
 
-            amount /= team_members.Count();
-            foreach (var item in team_members)
+            TempData["Message"] = "The booking is saved.";
+            if (paidByTeam)
             {
-                SendEmail(amount, senderEmail, client, item);
-
+                AskTeamToPay(booking);
             }
+            return RedirectToAction("Index");
         }
 
-        private static void SendEmail(double amount, string senderEmail, SmtpClient client, TeamMember item)
-        {
-            MailMessage mailMessage = new MailMessage
-            {
-                From = new MailAddress(senderEmail)
-            };
-            mailMessage.To.Add(new MailAddress(item.MemberEmail));
-            mailMessage.Subject = "Booking";
-            mailMessage.Body = $"you have to pay ${amount} for booking";
-            mailMessage.IsBodyHtml = true;
-            mailMessage.BodyEncoding = UTF8Encoding.UTF8;
-            
-            client.Send(mailMessage);
-        }
-
-        // GET: Scheduler/Edit/5
         public ActionResult Edit(int? id)
         {
             if (id == null)
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            Scheduler scheduler = db.Schedulers.Find(id);
-            if (scheduler == null)
+            var booking = db.Schedulers.Find(id);
+            if (booking == null)
             {
                 return HttpNotFound();
             }
-            return View(scheduler);
+            return View(new BookingEditViewModel
+            {
+                Id = booking.Id,
+                GroundName = booking.GroundName,
+                BookingDate = booking.StartTime.Date,
+                StartTime = booking.StartTime,
+                EndTime = booking.EndTime
+            });
         }
 
-        // POST: Scheduler/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to, for 
-        // more details see https://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit([Bind(Include = "Id,GroundName,StartTime,EndTime")] Scheduler scheduler)
+        public ActionResult Edit([Bind(Include = "Id,GroundName,BookingDate,StartTime,EndTime")] BookingEditViewModel model)
         {
-            if (ModelState.IsValid)
+            var booking = db.Schedulers.Find(model.Id);
+            if (booking == null)
             {
-                db.Entry(scheduler).State = EntityState.Modified;
-                db.SaveChanges();
-                return RedirectToAction("Index");
+                return HttpNotFound();
             }
-            return View(scheduler);
+            CheckGroundIsFree(model);
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            booking.GroundName = model.GroundName;
+            booking.StartTime = model.StartsAt;
+            booking.EndTime = model.EndsAt;
+            db.SaveChanges();
+            return RedirectToAction("Index");
         }
 
-        // GET: Scheduler/Delete/5
         public ActionResult Delete(int? id)
+        {
+            return BookingPage(id);
+        }
+
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public ActionResult DeleteConfirmed(int id)
+        {
+            var booking = db.Schedulers.Find(id);
+            if (booking == null)
+            {
+                return HttpNotFound();
+            }
+            db.Schedulers.Remove(booking);
+            db.SaveChanges();
+            return RedirectToAction("Index");
+        }
+
+        private ActionResult BookingPage(int? id)
         {
             if (id == null)
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            Scheduler scheduler = db.Schedulers.Find(id);
-            if (scheduler == null)
-            {
-                return HttpNotFound();
-            }
-            return View(scheduler);
+            var booking = db.Schedulers.Find(id);
+            return booking == null ? (ActionResult)HttpNotFound() : View(booking);
         }
 
-        // POST: Scheduler/Delete/5
-        [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
-        public ActionResult DeleteConfirmed(int id)
+        private void FillTeams()
         {
-            Scheduler scheduler = db.Schedulers.Find(id);
-            db.Schedulers.Remove(scheduler);
-            db.SaveChanges();
-            return RedirectToAction("Index");
+            ViewBag.Teams = db.Teams.OrderBy(x => x.Name).ToList();
+        }
+
+        private void CheckGroundIsFree(BookingEditViewModel model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return;
+            }
+
+            var start = model.StartsAt;
+            var end = model.EndsAt;
+            if (db.Schedulers.Any(x => x.Id != model.Id && x.GroundName == model.GroundName && x.StartTime < end && x.EndTime > start))
+            {
+                ModelState.AddModelError("StartTime", "This stadium is already booked at that time.");
+            }
+        }
+
+        // The booking is already saved, so a problem with the mail server must not turn it into an error page.
+        private void AskTeamToPay(Scheduler booking)
+        {
+            var emails = db.TeamMembers
+                .Where(x => x.TeamId == booking.TeamId && x.MemberEmail != null)
+                .Select(x => x.MemberEmail)
+                .Distinct()
+                .ToList();
+            try
+            {
+                mailer.AskTeamToPay(booking, emails);
+            }
+            catch (Exception ex)
+            {
+                Trace.TraceError("The payment emails for booking {0} could not be sent: {1}", booking.Id, ex);
+                TempData["Message"] = "The booking is saved, but the emails to the team could not all be sent.";
+            }
         }
 
         protected override void Dispose(bool disposing)

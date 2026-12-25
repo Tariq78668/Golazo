@@ -7,9 +7,17 @@
 <h2>Details</h2>
 
 <div>
-    <h4>Scheduler</h4>
+    <h4>Booking</h4>
     <hr />
     <dl class="dl-horizontal">
+        <dt>
+            @Html.DisplayNameFor(model => model.TeamName)
+        </dt>
+
+        <dd>
+            @Html.DisplayFor(model => model.TeamName)
+        </dd>
+
         <dt>
             @Html.DisplayNameFor(model => model.GroundName)
         </dt>
@@ -38,5 +46,6 @@
 </div>
 <p>
     @Html.ActionLink("Edit", "Edit", new { id = Model.Id }) |
-    @Html.ActionLink("Back to List", "Index")
+    @Html.ActionLink("Delete", "Delete", new { id = Model.Id }) |
+    @Html.ActionLink("Back to the calendar", "Index")
 </p>
