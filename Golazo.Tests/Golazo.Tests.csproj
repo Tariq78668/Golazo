@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="MSTest.TestAdapter" Version="4.5.3" />
+    <PackageReference Include="MSTest.TestFramework" Version="4.5.3" />
+    <Reference Include="System.ComponentModel.DataAnnotations" />
+  </ItemGroup>
+
+  <!-- The web project only builds with Visual Studio, so the tested files are linked. That way "dotnet test" works. -->
+  <ItemGroup>
+    <Compile Include="..\Golazo\Models\SchedulerViewModel.cs" Link="SchedulerViewModel.cs" />
+    <Compile Include="..\Golazo\Services\BookingRules.cs" Link="BookingRules.cs" />
+  </ItemGroup>
+
+</Project>
