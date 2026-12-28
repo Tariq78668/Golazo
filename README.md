@@ -33,6 +33,7 @@ dotnet test Golazo.Tests
 - `Controllers/TeamsController.cs`, `TeamMembersController.cs`: teams and who is in them
 - `Controllers/AccountController.cs`, `ManageController.cs`: registration, login and account settings (ASP.NET Identity)
 - `Services/BookingRules.cs`: price per member and calendar period
+- `Services/TeamRules.cs`: who may change a team
 - `Services/BookingMailer.cs`: sends the emails
 - `Scripts/app/calendar.js`: the calendar on the home page
 - `Content/main.js`, `Content/main.css`: FullCalendar 5.6.0
@@ -41,5 +42,7 @@ dotnet test Golazo.Tests
 
 ## Good to know
 
-- Every user who is logged in can change every team and booking. There are no roles yet.
+- Only the members of a team can change the team and its members. Whoever creates a team is its first member.
+- A team without members can be changed by everyone who is logged in, so that someone can add the first member.
+- Every user who is logged in can still change every booking.
 - `Models/*.cs` classes with a `[Table]` attribute are the database. Changing them needs a new migration.
