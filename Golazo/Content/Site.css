@@ -1,7 +1,7 @@
 ﻿body {
     padding-top: 50px;
     padding-bottom: 20px;
-    background-image: url('../Images/backgroundImage2.jpg');
+    background-image: url('../Images/stadium-backgroud-latest4.jpg');
     background-repeat: no-repeat;
     background-attachment: fixed;
     background-size: cover;
@@ -81,4 +81,38 @@ textarea {
     padding: 6px 12px !important;
     border: 1px solid transparent !important;
     border-radius: 4px !important;
+}
+
+/* The white panel that holds the page */
+.page-panel {
+    background-color: rgba(255, 255, 255, 0.7);
+    border-radius: 25px;
+    padding-bottom: 15px;
+}
+
+.page-footer {
+    text-align: center;
+    color: black;
+}
+
+/* Changes to Bootstrap. Keep them here and not in bootstrap.css, so Bootstrap can be updated
+   and bootstrap.min.css, which the published site uses, looks the same. */
+.jumbotron {
+    min-height: 300px;
+}
+
+@media (min-width: 768px) {
+    .container {
+        width: 768px !important;
+    }
+
+    .form-horizontal .control-label {
+        width: 70px;
+    }
+}
+
+@media (min-width: 992px) {
+    .col-md-10 {
+        width: 75.33333333%;
+    }
 }

@@ -7,23 +7,15 @@
 <h2>Details</h2>
 
 <div>
-    <h4>TeamMember</h4>
+    <h4>Team Member</h4>
     <hr />
     <dl class="dl-horizontal">
         <dt>
-            @Html.DisplayNameFor(model => model.TeamId)
+            @Html.DisplayNameFor(model => model.TeamName)
         </dt>
 
         <dd>
-            @Html.DisplayFor(model => model.TeamId)
-        </dd>
-
-        <dt>
-            @Html.DisplayNameFor(model => model.MemberId)
-        </dt>
-
-        <dd>
-            @Html.DisplayFor(model => model.MemberId)
+            @Html.DisplayFor(model => model.TeamName)
         </dd>
 
         <dt>
@@ -38,5 +30,5 @@
 </div>
 <p>
     @Html.ActionLink("Edit", "Edit", new { id = Model.ID }) |
-    @Html.ActionLink("Back to List", "Index")
+    @Html.ActionLink("Back to List", "Index", new { id = Model.TeamId })
 </p>

@@ -1,4 +1,3 @@
-﻿using System.Web;
 using System.Web.Optimization;
 
 namespace Golazo
@@ -26,13 +25,13 @@ namespace Golazo
                       "~/Content/bootstrap.css",
                       "~/Content/site.css"));
 
-            //Create bundel for jQueryUI  
-            //js  
-            bundles.Add(new ScriptBundle("~/bundles/jqueryui").Include(
-                      "~/Scripts/jquery-ui-{version}.js"));
-            //css  
-            bundles.Add(new StyleBundle("~/Content/cssjqryUi").Include(
-                   "~/Content/jquery-ui.css"));
+            // Content/main.js and main.css are FullCalendar 5.
+            bundles.Add(new ScriptBundle("~/bundles/calendar").Include(
+                      "~/Content/main.js",
+                      "~/Scripts/app/calendar.js"));
+
+            bundles.Add(new StyleBundle("~/Content/calendar").Include(
+                      "~/Content/main.css"));
         }
     }
 }

@@ -1,131 +1,176 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Data;
-using System.Data.Entity;
 using System.Linq;
 using System.Net;
-using System.Web;
 using System.Web.Mvc;
 using Golazo.Models;
 
 namespace Golazo.Controllers
 {
+    [Authorize]
     public class TeamMembersController : Controller
     {
-        private ApplicationDbContext db = new ApplicationDbContext();
+        private readonly ApplicationDbContext db = new ApplicationDbContext();
 
-        // GET: TeamMembers
-        public ActionResult Index( int id)
-        {
-            ViewBag.TeamID = id;
-
-            return View(db.TeamMembers.Where(x=>x.TeamId==id).ToList());
-        }
-
-        // GET: TeamMembers/Details/5
-        public ActionResult Details(int? id)
+        // GET: TeamMembers/Index/5, where 5 is the team
+        public ActionResult Index(int? id)
         {
             if (id == null)
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            TeamMember teamMember = db.TeamMembers.Find(id);
-            if (teamMember == null)
+            var team = db.Teams.Find(id);
+            if (team == null)
             {
                 return HttpNotFound();
             }
-            return View(teamMember);
+            ViewBag.TeamID = team.ID;
+            return View(db.TeamMembers.Where(x => x.TeamId == team.ID).ToList());
         }
 
-        // GET: TeamMembers/Create
-        public ActionResult Create(int id)
+        public ActionResult Details(int? id)
         {
-            var model = new TeamMember { TeamId = id ,
-                
-                TeamName=db.Teams.Where(x=>x.ID==id).FirstOrDefault().Name
-               
-            };
-
-
-            ViewBag.Users = db.Users.Where(x=>x.Email!= User.Identity.Name).ToList();
-
-            return View(viewName: "Create", model);
+            return MemberPage(id);
         }
 
-        // POST: TeamMembers/Create
-        // To protect from overposting attacks, enable the specific properties you want to bind to, for 
-        // more details see https://go.microsoft.com/fwlink/?LinkId=317598.
+        // GET: TeamMembers/Create/5, where 5 is the team
+        public ActionResult Create(int? id)
+        {
+            if (id == null)
+            {
+                return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
+            }
+            var team = db.Teams.Find(id);
+            if (team == null)
+            {
+                return HttpNotFound();
+            }
+            FillUsers();
+            return View(new TeamMemberViewModel { TeamId = team.ID, TeamName = team.Name });
+        }
+
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Create([Bind(Include = "ID,TeamId,MemberId,TeamName")] TeamMember teamMember)
+        public ActionResult Create([Bind(Include = "TeamId,MemberId")] TeamMemberViewModel model)
         {
-            if (ModelState.IsValid)
+            var team = db.Teams.Find(model.TeamId);
+            if (team == null)
             {
-                var memberEmail = db.Users.Where(x => x.Id == teamMember.MemberId).FirstOrDefault().Email;
-                teamMember.MemberEmail = memberEmail;
-                db.TeamMembers.Add(teamMember);
-                db.SaveChanges();
-                return RedirectToAction("Index", new { id=teamMember.TeamId});
+                return HttpNotFound();
+            }
+            var user = FindNewMember(model);
+            if (!ModelState.IsValid)
+            {
+                model.TeamName = team.Name;
+                FillUsers();
+                return View(model);
             }
 
-            return View(teamMember);
+            db.TeamMembers.Add(new TeamMember
+            {
+                TeamId = team.ID,
+                TeamName = team.Name,
+                MemberId = user.Id,
+                MemberEmail = user.Email
+            });
+            db.SaveChanges();
+            return RedirectToAction("Index", new { id = team.ID });
         }
 
-        // GET: TeamMembers/Edit/5
         public ActionResult Edit(int? id)
         {
             if (id == null)
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            TeamMember teamMember = db.TeamMembers.Find(id);
-            if (teamMember == null)
+            var member = db.TeamMembers.Find(id);
+            if (member == null)
             {
                 return HttpNotFound();
             }
-            return View(teamMember);
+            FillUsers();
+            return View(new TeamMemberViewModel
+            {
+                Id = member.ID,
+                TeamId = member.TeamId,
+                TeamName = member.TeamName,
+                MemberId = member.MemberId
+            });
         }
 
-        // POST: TeamMembers/Edit/5
-        // To protect from overposting attacks, enable the specific properties you want to bind to, for 
-        // more details see https://go.microsoft.com/fwlink/?LinkId=317598.
         [HttpPost]
         [ValidateAntiForgeryToken]
-        public ActionResult Edit([Bind(Include = "ID,TeamId,MemberId,MemberEmail")] TeamMember teamMember)
+        public ActionResult Edit([Bind(Include = "Id,MemberId")] TeamMemberViewModel model)
         {
-            if (ModelState.IsValid)
+            var member = db.TeamMembers.Find(model.Id);
+            if (member == null)
             {
-                db.Entry(teamMember).State = EntityState.Modified;
-                db.SaveChanges();
-                return RedirectToAction("Index");
+                return HttpNotFound();
             }
-            return View(teamMember);
+            model.TeamId = member.TeamId;
+            var user = FindNewMember(model);
+            if (!ModelState.IsValid)
+            {
+                model.TeamName = member.TeamName;
+                FillUsers();
+                return View(model);
+            }
+
+            member.MemberId = user.Id;
+            member.MemberEmail = user.Email;
+            db.SaveChanges();
+            return RedirectToAction("Index", new { id = member.TeamId });
         }
 
-        // GET: TeamMembers/Delete/5
         public ActionResult Delete(int? id)
+        {
+            return MemberPage(id);
+        }
+
+        [HttpPost, ActionName("Delete")]
+        [ValidateAntiForgeryToken]
+        public ActionResult DeleteConfirmed(int id)
+        {
+            var member = db.TeamMembers.Find(id);
+            if (member == null)
+            {
+                return HttpNotFound();
+            }
+            db.TeamMembers.Remove(member);
+            db.SaveChanges();
+            return RedirectToAction("Index", new { id = member.TeamId });
+        }
+
+        private ActionResult MemberPage(int? id)
         {
             if (id == null)
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
-            TeamMember teamMember = db.TeamMembers.Find(id);
-            if (teamMember == null)
-            {
-                return HttpNotFound();
-            }
-            return View(teamMember);
+            var member = db.TeamMembers.Find(id);
+            return member == null ? (ActionResult)HttpNotFound() : View(member);
         }
 
-        // POST: TeamMembers/Delete/5
-        [HttpPost, ActionName("Delete")]
-        [ValidateAntiForgeryToken]
-        public ActionResult DeleteConfirmed(int id)
+        private void FillUsers()
         {
-            TeamMember teamMember = db.TeamMembers.Find(id);
-            db.TeamMembers.Remove(teamMember);
-            db.SaveChanges();
-            return RedirectToAction("Index");
+            ViewBag.Users = db.Users.Where(x => x.UserName != User.Identity.Name).OrderBy(x => x.UserName).ToList();
+        }
+
+        private ApplicationUser FindNewMember(TeamMemberViewModel model)
+        {
+            if (string.IsNullOrEmpty(model.MemberId))
+            {
+                return null; // the model already reports this
+            }
+
+            var user = db.Users.Find(model.MemberId);
+            if (user == null)
+            {
+                ModelState.AddModelError("MemberId", "This user does not exist any more.");
+            }
+            else if (db.TeamMembers.Any(x => x.ID != model.Id && x.TeamId == model.TeamId && x.MemberId == model.MemberId))
+            {
+                ModelState.AddModelError("MemberId", "This user is already in the team.");
+            }
+            return user;
         }
 
         protected override void Dispose(bool disposing)

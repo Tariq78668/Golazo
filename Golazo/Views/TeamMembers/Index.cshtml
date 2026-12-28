@@ -7,7 +7,7 @@
 <h2>Team Members</h2>
 
 <p>
-    @Html.ActionLink("Create New", "Create",new { id= @ViewBag.TeamID },null)
+    @Html.ActionLink("Add Member", "Create",new { id = ViewBag.TeamID }, null)
 </p>
 <table class="table">
     <tr>
@@ -30,11 +30,11 @@
         <td>
             @Html.DisplayFor(modelItem => item.MemberEmail)
         </td>
-        @*<td>
+        <td>
             @Html.ActionLink("Edit", "Edit", new { id=item.ID }) |
             @Html.ActionLink("Details", "Details", new { id=item.ID }) |
             @Html.ActionLink("Delete", "Delete", new { id=item.ID })
-        </td>*@
+        </td>
     </tr>
 }
 
