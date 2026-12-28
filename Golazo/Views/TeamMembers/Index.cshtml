@@ -6,9 +6,16 @@
 
 <h2>Team Members</h2>
 
-<p>
-    @Html.ActionLink("Add Member", "Create",new { id = ViewBag.TeamID }, null)
-</p>
+@if (ViewBag.CanChange)
+{
+    <p>
+        @Html.ActionLink("Add Member", "Create", new { id = ViewBag.TeamID }, null)
+    </p>
+}
+else
+{
+    <p>Only the members of this team can change it.</p>
+}
 <table class="table">
     <tr>
         <th>
@@ -31,9 +38,14 @@
             @Html.DisplayFor(modelItem => item.MemberEmail)
         </td>
         <td>
-            @Html.ActionLink("Edit", "Edit", new { id=item.ID }) |
-            @Html.ActionLink("Details", "Details", new { id=item.ID }) |
-            @Html.ActionLink("Delete", "Delete", new { id=item.ID })
+            @if (ViewBag.CanChange)
+            {
+                @Html.ActionLink("Edit", "Edit", new { id = item.ID })
+                @:|
+                @Html.ActionLink("Delete", "Delete", new { id = item.ID })
+                @:|
+            }
+            @Html.ActionLink("Details", "Details", new { id=item.ID })
         </td>
     </tr>
 }

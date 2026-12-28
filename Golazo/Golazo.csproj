@@ -295,6 +295,7 @@
     <Compile Include="Models\TeamMemberViewModel.cs" />
     <Compile Include="Services\BookingMailer.cs" />
     <Compile Include="Services\BookingRules.cs" />
+    <Compile Include="Services\TeamRules.cs" />
     <Compile Include="Startup.cs" />
   </ItemGroup>
   <ItemGroup>

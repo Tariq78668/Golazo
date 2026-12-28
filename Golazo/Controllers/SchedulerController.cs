@@ -1,4 +1,5 @@
 using System;
+using System.Data.Entity;
 using System.Diagnostics;
 using System.Linq;
 using System.Net;
@@ -40,27 +41,32 @@ namespace Golazo.Controllers
             {
                 ModelState.AddModelError("TeamId", "This team does not exist any more.");
             }
-            CheckGroundIsFree(model);
-
-            if (!ModelState.IsValid)
-            {
-                FillTeams();
-                return View(model);
-            }
 
             var paidByTeam = model.PaidBy == SchedulerViewModel.PaidByTeam;
-            var booking = new Scheduler
+            Scheduler booking;
+            using (var transaction = LockBookings())
             {
-                GroundName = model.GroundName,
-                StartTime = model.StartsAt,
-                EndTime = model.EndsAt,
-                TeamId = team.ID,
-                TeamName = team.Name,
-                PaidByTeam = paidByTeam,
-                SelfPaid = !paidByTeam
-            };
-            db.Schedulers.Add(booking);
-            db.SaveChanges();
+                CheckGroundIsFree(model);
+                if (!ModelState.IsValid)
+                {
+                    FillTeams();
+                    return View(model);
+                }
+
+                booking = new Scheduler
+                {
+                    GroundName = model.GroundName,
+                    StartTime = model.StartsAt,
+                    EndTime = model.EndsAt,
+                    TeamId = team.ID,
+                    TeamName = team.Name,
+                    PaidByTeam = paidByTeam,
+                    SelfPaid = !paidByTeam
+                };
+                db.Schedulers.Add(booking);
+                db.SaveChanges();
+                transaction.Commit();
+            }
 
             TempData["Message"] = "The booking is saved.";
             if (paidByTeam)
@@ -100,16 +106,21 @@ namespace Golazo.Controllers
             {
                 return HttpNotFound();
             }
-            CheckGroundIsFree(model);
-            if (!ModelState.IsValid)
-            {
-                return View(model);
-            }
 
-            booking.GroundName = model.GroundName;
-            booking.StartTime = model.StartsAt;
-            booking.EndTime = model.EndsAt;
-            db.SaveChanges();
+            using (var transaction = LockBookings())
+            {
+                CheckGroundIsFree(model);
+                if (!ModelState.IsValid)
+                {
+                    return View(model);
+                }
+
+                booking.GroundName = model.GroundName;
+                booking.StartTime = model.StartsAt;
+                booking.EndTime = model.EndsAt;
+                db.SaveChanges();
+                transaction.Commit();
+            }
             return RedirectToAction("Index");
         }
 
@@ -145,6 +156,18 @@ namespace Golazo.Controllers
         private void FillTeams()
         {
             ViewBag.Teams = db.Teams.OrderBy(x => x.Name).ToList();
+        }
+
+        // Bookings are checked and saved one at a time. Otherwise two people who book at the same moment
+        // would both find the stadium free. The lock ends together with the transaction.
+        private DbContextTransaction LockBookings()
+        {
+            var transaction = db.Database.BeginTransaction();
+            db.Database.ExecuteSqlCommand(
+                "DECLARE @result int; " +
+                "EXEC @result = sp_getapplock @Resource = 'Golazo.Bookings', @LockMode = 'Exclusive', @LockTimeout = 10000; " +
+                "IF @result < 0 THROW 50000, 'The bookings are still locked by another request.', 1;");
+            return transaction;
         }
 
         private void CheckGroundIsFree(BookingEditViewModel model)

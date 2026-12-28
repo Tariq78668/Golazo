@@ -16,7 +16,9 @@
   <!-- The web project only builds with Visual Studio, so the tested files are linked. That way "dotnet test" works. -->
   <ItemGroup>
     <Compile Include="..\Golazo\Models\SchedulerViewModel.cs" Link="SchedulerViewModel.cs" />
+    <Compile Include="..\Golazo\Models\TeamMember.cs" Link="TeamMember.cs" />
     <Compile Include="..\Golazo\Services\BookingRules.cs" Link="BookingRules.cs" />
+    <Compile Include="..\Golazo\Services\TeamRules.cs" Link="TeamRules.cs" />
   </ItemGroup>
 
 </Project>

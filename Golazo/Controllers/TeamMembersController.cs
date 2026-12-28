@@ -2,6 +2,8 @@ using System.Linq;
 using System.Net;
 using System.Web.Mvc;
 using Golazo.Models;
+using Golazo.Services;
+using Microsoft.AspNet.Identity;
 
 namespace Golazo.Controllers
 {
@@ -23,12 +25,13 @@ namespace Golazo.Controllers
                 return HttpNotFound();
             }
             ViewBag.TeamID = team.ID;
+            ViewBag.CanChange = CanChange(team.ID);
             return View(db.TeamMembers.Where(x => x.TeamId == team.ID).ToList());
         }
 
         public ActionResult Details(int? id)
         {
-            return MemberPage(id);
+            return MemberPage(id, toChange: false);
         }
 
         // GET: TeamMembers/Create/5, where 5 is the team
@@ -43,8 +46,13 @@ namespace Golazo.Controllers
             {
                 return HttpNotFound();
             }
-            FillUsers();
-            return View(new TeamMemberViewModel { TeamId = team.ID, TeamName = team.Name });
+            if (!CanChange(team.ID))
+            {
+                return OnlyForMembers();
+            }
+            var model = new TeamMemberViewModel { TeamId = team.ID, TeamName = team.Name };
+            FillUsers(model);
+            return View(model);
         }
 
         [HttpPost]
@@ -56,11 +64,15 @@ namespace Golazo.Controllers
             {
                 return HttpNotFound();
             }
+            if (!CanChange(team.ID))
+            {
+                return OnlyForMembers();
+            }
             var user = FindNewMember(model);
             if (!ModelState.IsValid)
             {
                 model.TeamName = team.Name;
-                FillUsers();
+                FillUsers(model);
                 return View(model);
             }
 
@@ -86,14 +98,19 @@ namespace Golazo.Controllers
             {
                 return HttpNotFound();
             }
-            FillUsers();
-            return View(new TeamMemberViewModel
+            if (!CanChange(member.TeamId))
+            {
+                return OnlyForMembers();
+            }
+            var model = new TeamMemberViewModel
             {
                 Id = member.ID,
                 TeamId = member.TeamId,
                 TeamName = member.TeamName,
                 MemberId = member.MemberId
-            });
+            };
+            FillUsers(model);
+            return View(model);
         }
 
         [HttpPost]
@@ -105,12 +122,16 @@ namespace Golazo.Controllers
             {
                 return HttpNotFound();
             }
+            if (!CanChange(member.TeamId))
+            {
+                return OnlyForMembers();
+            }
             model.TeamId = member.TeamId;
             var user = FindNewMember(model);
             if (!ModelState.IsValid)
             {
                 model.TeamName = member.TeamName;
-                FillUsers();
+                FillUsers(model);
                 return View(model);
             }
 
@@ -122,7 +143,7 @@ namespace Golazo.Controllers
 
         public ActionResult Delete(int? id)
         {
-            return MemberPage(id);
+            return MemberPage(id, toChange: true);
         }
 
         [HttpPost, ActionName("Delete")]
@@ -134,24 +155,52 @@ namespace Golazo.Controllers
             {
                 return HttpNotFound();
             }
+            if (!CanChange(member.TeamId))
+            {
+                return OnlyForMembers();
+            }
             db.TeamMembers.Remove(member);
             db.SaveChanges();
             return RedirectToAction("Index", new { id = member.TeamId });
         }
 
-        private ActionResult MemberPage(int? id)
+        private ActionResult MemberPage(int? id, bool toChange)
         {
             if (id == null)
             {
                 return new HttpStatusCodeResult(HttpStatusCode.BadRequest);
             }
             var member = db.TeamMembers.Find(id);
-            return member == null ? (ActionResult)HttpNotFound() : View(member);
+            if (member == null)
+            {
+                return HttpNotFound();
+            }
+            var canChange = CanChange(member.TeamId);
+            if (toChange && !canChange)
+            {
+                return OnlyForMembers();
+            }
+            ViewBag.CanChange = canChange;
+            return View(member);
         }
 
-        private void FillUsers()
+        private bool CanChange(int teamId)
         {
-            ViewBag.Users = db.Users.Where(x => x.UserName != User.Identity.Name).OrderBy(x => x.UserName).ToList();
+            return TeamRules.CanChange(db.TeamMembers, teamId, User.Identity.GetUserId());
+        }
+
+        private static ActionResult OnlyForMembers()
+        {
+            return new HttpStatusCodeResult(HttpStatusCode.Forbidden, "Only the members of this team can change it.");
+        }
+
+        // Everyone who is not in the team yet. When a member is edited, that member is in the list too.
+        private void FillUsers(TeamMemberViewModel model)
+        {
+            ViewBag.Users = db.Users
+                .Where(user => !db.TeamMembers.Any(x => x.ID != model.Id && x.TeamId == model.TeamId && x.MemberId == user.Id))
+                .OrderBy(user => user.UserName)
+                .ToList();
         }
 
         private ApplicationUser FindNewMember(TeamMemberViewModel model)
